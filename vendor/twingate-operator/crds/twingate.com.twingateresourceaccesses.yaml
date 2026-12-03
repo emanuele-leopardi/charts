@@ -1,0 +1,152 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: twingateresourceaccesses.twingate.com
+spec:
+  group: twingate.com
+  versions:
+    - name: v1beta
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: "TwingateResourceAccess represents a resource access policy in Twingate. It allows to configure an access between a Resource and a Principal which is either a Group or a ServiceAccount."
+          required: ["spec"]
+          properties:
+            spec:
+              type: object
+              description: "TwingateResourceAccessSpec defines the desired state of TwingateResourceAccess"
+              oneOf:
+                - properties: null
+                  required: ["resourceRef", "principalId"]
+                - properties: null
+                  required: ["resourceRef", "principalExternalRef"]
+                - properties: null
+                  required: ["resourceRef", "groupRef"]
+              properties:
+                principalId:
+                  type: string
+                  pattern: "^[-A-Za-z0-9+/]*={0,3}$"
+                  description: "principalId is the ID of the principal (Group/ServiceAccount) to provide access to the resource."
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: "principalId is immutable"
+                groupRef:
+                  type: object
+                  description: "groupRef specifies the TwingateGroup kubernetes object reference to provide access to."
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: "groupRef is immutable."
+                  properties:
+                    name:
+                      type: string
+                      description: "Name of the TwingateGroup object."
+                    namespace:
+                      type: string
+                      nullable: true
+                      description: "Namespace of the TwingateGroup object. Defaults to the TwingateResourceAccess's own namespace when omitted."
+                principalExternalRef:
+                  type: object
+                  required: ["type", "name"]
+                  description: "principalExternalRef allows referencing a Principal (Group/ServiceAccount) by name."
+                  properties:
+                    type:
+                      type: string
+                      description: "Type of the external reference."
+                      enum:
+                        - group
+                        - serviceAccount
+                      x-kubernetes-validations:
+                        - rule: self == oldSelf
+                          message: "principalExternalRef.type is immutable"
+                    name:
+                      type: string
+                      description: "Name of the external reference to match. (Note: name uniqueness is not enforce, if 2 entities match the same name, the first will be used)"
+                      x-kubernetes-validations:
+                        - rule: self == oldSelf
+                          message: "principalExternalRef.name is immutable"
+                securityPolicyId:
+                  type: string
+                  nullable: True
+                  pattern: "^[-A-Za-z0-9+/]*={0,3}$"
+                expiresAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: "RFC3339 datetime when this access expires. Omitting the field or setting it to null clears any existing expiration. Must be null when the principal is a ServiceAccount."
+                accessPolicy:
+                  type: object
+                  nullable: true
+                  required: ["mode"]
+                  description: "Access policy applied to this access edge. Omitting the field or setting it to null clears any existing policy. Must be null when the principal is a ServiceAccount."
+                  x-kubernetes-validations:
+                    - rule: "self.mode != 'AUTO_LOCK' || has(self.durationSeconds)"
+                      message: "durationSeconds is required when mode is AUTO_LOCK"
+                    - rule: "self.mode != 'MANUAL' || !has(self.durationSeconds)"
+                      message: "durationSeconds must not be set when mode is MANUAL"
+                  properties:
+                    mode:
+                      type: string
+                      enum:
+                        - MANUAL
+                        - AUTO_LOCK
+                        - ACCESS_REQUEST
+                      description: "Access mode."
+                    durationSeconds:
+                      type: integer
+                      nullable: true
+                      minimum: 3600
+                      maximum: 31536000
+                      description: "Duration of the access policy in seconds. Used with AUTO_LOCK and ACCESS_REQUEST mode."
+                approvalMode:
+                  type: string
+                  nullable: true
+                  enum:
+                    - MANUAL
+                    - AUTOMATIC
+                  description: "Approval mode for the access edge. Omitting the field or setting it to null clears any existing value. Must be null when the principal is a ServiceAccount."
+                resourceRef:
+                  type: object
+                  description: "resourceRef specifies the TwingateResource reference to provide access to."
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: "resourceRef is immutable."
+                  properties:
+                    name:
+                      type: string
+                      description: "Name of the resource."
+                    namespace:
+                      type: string
+                      nullable: true
+                      description: "Namespace of the TwingateResource object. Defaults to the TwingateResourceAccess's own namespace when omitted."
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+      additionalPrinterColumns:
+        - name: Success
+          type: boolean
+          description: "Whether the resource access was successfully created."
+          jsonPath: .status.twingate_resource_access_change.success
+        - name: Resource ID
+          type: string
+          description: "The ID of the Twingate resource."
+          jsonPath: .status.resourceId
+        - name: Principal ID
+          type: string
+          description: "The ID of the principal (Group/ServiceAccount)."
+          jsonPath: .status.principalId
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+  scope: Namespaced
+  names:
+    plural: twingateresourceaccesses
+    singular: twingateresourceaccess
+    kind: TwingateResourceAccess
+    shortNames:
+      - tgra
+      - tacc
+    categories:
+      - all
+      - twingate

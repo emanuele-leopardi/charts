@@ -1,0 +1,14 @@
+apiVersion: v2
+name: twingate-operator
+description: A Helm chart for installing twingate-operator
+type: application
+version: 3.1.0  # Vendored from the operator repo at tag 3.1.0 (the OCI chart is still 0.28.x)
+appVersion: "3.1.0"  # Upstream leaves this as "latest"; pin it so image.tag is a real version
+home: https://twingate.com
+sources:
+  - https://github.com/Twingate/kubernetes-operator
+dependencies:
+  - name: gateway
+    version: 2.1.0
+    repository: "oci://ghcr.io/twingate/helmcharts"
+    condition: gateway.enabled
