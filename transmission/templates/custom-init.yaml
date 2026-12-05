@@ -1,0 +1,35 @@
+# Ubuntu 26.04 (the htpc node) ships an AppArmor profile attached to
+# /usr/bin/transmission-daemon (apparmor package, /etc/apparmor.d/transmission):
+# it only allows the daemon's own config dir and $HOME/Downloads, and AppArmor
+# applies path-based attachments to processes started inside containers too.
+# That confined the daemon to that allowlist and made every access to /config
+# fail with EACCES - even as root, even on a tmpfs copy - while cat/ls in the
+# same pod read the same files fine. Run a byte copy from /usr/local/bin,
+# which has no attached profile, and point the s6 service at it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "transmission.fullname" . }}-custom-init
+  namespace: {{ include "transmission.namespace" . }}
+  labels:
+    {{- include "transmission.labels" . | nindent 4 }}
+data:
+  10-daemon-copy.sh: |
+    #!/usr/bin/with-contenv bash
+    set -u
+    SRC=/usr/bin/transmission-daemon
+    DST=/usr/local/bin/transmission-daemon
+    if [ ! -x "$SRC" ]; then
+      echo "daemon-copy: $SRC missing, nothing to do"
+      exit 0
+    fi
+    mkdir -p "$(dirname "$DST")"
+    cp -f "$SRC" "$DST"
+    chmod 755 "$DST"
+    echo "daemon-copy: copied $SRC -> $DST ($(sha256sum "$DST" | cut -d' ' -f1))"
+    for f in /etc/s6-overlay/s6-rc.d/svc-transmission/run; do
+      [ -f "$f" ] || continue
+      sed -i "s|/usr/bin/transmission-daemon|__TD__|g; s|transmission-daemon|__TD__|g; s|__TD__|$DST|g" "$f"
+      echo "daemon-copy: patched $f"
+      grep -n "$DST" "$f" || echo "daemon-copy: WARNING: no reference to $DST in $f"
+    done

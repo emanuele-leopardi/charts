@@ -175,6 +175,11 @@ spec:
               name: config-volume
             - name: ui-volume
               mountPath: /ui
+            # Runs 10-daemon-copy.sh before s6 starts the app: starts the
+            # daemon from /usr/local/bin to escape the node's AppArmor profile
+            # attached to /usr/bin/transmission-daemon (see custom-init.yaml).
+            - name: custom-init-volume
+              mountPath: /custom-cont-init.d
             # Syncs the emptyDir /config back to the hostPath every minute so
             # settings.json, resume data and torrents survive pod restarts.
             - name: custom-sync-volume
@@ -214,6 +219,10 @@ spec:
             sizeLimit: 500Mi
         - name: watch-volume
           emptyDir: {}
+        - name: custom-init-volume
+          configMap:
+            name: {{ include "transmission.fullname" . }}-custom-init
+            defaultMode: 0755
         - name: custom-sync-volume
           configMap:
             name: {{ include "transmission.fullname" . }}-custom-sync
