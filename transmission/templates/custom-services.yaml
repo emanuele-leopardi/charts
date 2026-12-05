@@ -14,6 +14,37 @@ metadata:
   labels:
     {{- include "transmission.labels" . | nindent 4 }}
 data:
+  # One-shot diagnostic: /config now lives on an emptyDir, yet the daemon
+  # STILL gets EACCES on files owned by its own uid with a+rX. Compare the
+  # binary's behaviour as root vs abc, on /config vs /tmp, and dump the
+  # AppArmor profile, mount flags and xattrs to find the differentiator.
+  00-diag.sh: |
+    #!/usr/bin/with-contenv bash
+    sleep 8
+    echo "=== diag start ==="
+    echo "shell id: $(id)"
+    echo "shell attr: $(cat /proc/self/attr/current 2>/dev/null)"
+    grep ' /config ' /proc/self/mountinfo
+    ls -lan /config | head -20
+    stat -c 'stat: %u:%g %a %F %n' /config /config/settings.json
+    echo "root cat: $(head -c 40 /config/settings.json >/dev/null 2>&1; echo rc=$?)"
+    echo "abc cat: $(s6-setuidgid abc sh -c 'head -c 40 /config/settings.json >/dev/null 2>&1; echo rc=$?')"
+    TD=$(command -v transmission-daemon)
+    echo "binary: $TD"
+    ls -l "$TD"
+    head -c 16 "$TD" | od -An -c
+    mkdir -p /tmp/ct && cp -a /config/settings.json /tmp/ct/ 2>&1 && chmod -R a+rX /tmp/ct
+    echo "--- daemon root /config ---"
+    timeout 5 "$TD" -g /config -f -p 9099 2>&1 | head -25
+    echo "--- daemon root /tmp/ct ---"
+    timeout 5 "$TD" -g /tmp/ct -f -p 9099 2>&1 | head -25
+    echo "--- daemon abc /tmp/ct ---"
+    timeout 5 s6-setuidgid abc "$TD" -g /tmp/ct -f -p 9099 2>&1 | head -25
+    echo "--- daemon abc /config ---"
+    timeout 5 s6-setuidgid abc "$TD" -g /config -f -p 9099 2>&1 | head -25
+    echo "xattrs: $(getfattr -d -m - /config/settings.json 2>&1 || echo no-getfattr)"
+    echo "lsattr: $(lsattr /config/settings.json 2>&1)"
+    echo "=== diag end ==="
   01-sync-config.sh: |
     #!/usr/bin/with-contenv bash
     while true; do
