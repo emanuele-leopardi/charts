@@ -96,14 +96,14 @@ spec:
               # it shows what user the daemon actually runs as (abc uid) and
               # what /config looks like from the main container's mount ns.
               mkdir -p /config/custom-cont-init.d
-              cat > /config/custom-cont-init.d/00-diag.sh <<'EOS'
-#!/usr/bin/with-contenv bash
-echo "diag: id=$(id) abc=$(getent passwd abc)"
-grep -E ' /config | /downloads | /watch ' /proc/mounts
-stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null
-grep -o '"rpc-whitelist[^,]*' /config/settings.json | head -2
-ps -eo user,pid,cmd | grep -E 'transmission-daemon' | grep -v grep
-EOS
+              printf '%s\n' \
+                '#!/usr/bin/with-contenv bash' \
+                'echo "diag: id=$(id) abc=$(getent passwd abc)"' \
+                "grep -E ' /config | /downloads | /watch ' /proc/mounts" \
+                "stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null" \
+                'grep -o "\"rpc-whitelist[^,]*" /config/settings.json | head -2' \
+                "ps -eo user,pid,cmd | grep transmission-daemon | grep -v grep" \
+                > /config/custom-cont-init.d/00-diag.sh
               chmod +x /config/custom-cont-init.d/00-diag.sh
           envFrom:
             - configMapRef:
