@@ -18,6 +18,11 @@ configMap:
   puid: "1000"
   pgid: "1000"
   user: admin
+  # Comma-separated rpc-whitelist applied by the linuxserver init (WHITELIST
+  # env). Leave unset to keep the LSIO default (whitelist disabled), or set it
+  # to the source ranges allowed to reach the daemon, e.g.
+  # "127.0.0.1,::1,192.168.0.0/24,192.168.1.0/24,100.64.0.0/10"
+  # whitelist: ""
 
 # Alternative web UI (flood-for-transmission). The tarball is downloaded once
 # into a cache directory inside the config volume and reused on every restart;
