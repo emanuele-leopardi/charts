@@ -91,20 +91,6 @@ spec:
                 fi
                 echo "prepare-dirs: rpc-whitelist set to ${WHITELIST}"
               fi
-              # Drop a diagnostic script into the LSIO custom-cont-init.d: it
-              # runs as root inside the MAIN container during ls.io-init, so
-              # it shows what user the daemon actually runs as (abc uid) and
-              # what /config looks like from the main container's mount ns.
-              mkdir -p /config/custom-cont-init.d
-              printf '%s\n' \
-                '#!/usr/bin/with-contenv bash' \
-                'echo "diag: id=$(id) abc=$(getent passwd abc)"' \
-                "grep -E ' /config | /downloads | /watch ' /proc/mounts" \
-                "stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null" \
-                'grep -o "\"rpc-whitelist[^,]*" /config/settings.json | head -2' \
-                "ps -eo user,pid,cmd | grep transmission-daemon | grep -v grep" \
-                > /config/custom-cont-init.d/00-diag.sh
-              chmod +x /config/custom-cont-init.d/00-diag.sh
           envFrom:
             - configMapRef:
                 name: {{ include "transmission.fullname" . }}-config
@@ -214,6 +200,13 @@ spec:
             - name: ui-volume
               mountPath: /ui
             # LinuxServer enables watch-dir (/watch) by default; without a
+            # LinuxServer runs /custom-cont-init.d/*.sh as root inside this
+            # container; 00-diag.sh logs the abc uid and /config state from
+            # this container's mount namespace (diagnostics for the daemon's
+            # "Permission denied" on /config/settings.json).
+            - name: custom-init-volume
+              mountPath: /custom-cont-init.d
+            # LinuxServer enables watch-dir (/watch) by default; without a
             # writable mount transmission logs an inotify error at startup.
             - name: watch-volume
               mountPath: /watch
@@ -244,6 +237,10 @@ spec:
             sizeLimit: 500Mi
         - name: watch-volume
           emptyDir: {}
+        - name: custom-init-volume
+          configMap:
+            name: {{ include "transmission.fullname" . }}-custom-init
+            defaultMode: 0755
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
       {{- end }}

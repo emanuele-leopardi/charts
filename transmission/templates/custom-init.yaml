@@ -1,0 +1,21 @@
+# Diagnostic helper: mounted at /custom-cont-init.d in the main container so
+# the LSIO init runs 00-diag.sh as root inside the main container's mount
+# namespace. It logs the abc user's uid, the /config mount and file ownership
+# as seen by the main container, to debug "Couldn't read '/config/settings.json':
+# Permission denied" from the daemon.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "transmission.fullname" . }}-custom-init
+  namespace: {{ include "transmission.namespace" . }}
+  labels:
+    {{- include "transmission.labels" . | nindent 4 }}
+data:
+  00-diag.sh: |
+    #!/usr/bin/with-contenv bash
+    echo "diag: id=$(id) abc=$(getent passwd abc)"
+    grep -E ' /config | /downloads | /watch ' /proc/mounts
+    stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null
+    ls -lan /config | head -8
+    grep -o '"rpc-whitelist[^,]*' /config/settings.json | head -2
+    ps -eo user,pid,cmd | grep transmission-daemon | grep -v grep
