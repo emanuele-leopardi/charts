@@ -33,3 +33,19 @@ data:
         sleep 1
       done
     ) &
+  00-watch.sh: |
+    #!/usr/bin/with-contenv bash
+    # Long-running service (custom-services.d) that observes /config every 2s
+    # WHILE the daemon runs: ownership/mode, root read/write tests, and the
+    # daemon's uid/caps. Catches whatever tightens permissions at start.
+    for i in $(seq 1 150); do
+      echo "watch[$i]: stat=$(stat -c '%u:%g %a' /config 2>&1) settings=$(stat -c '%u:%g %a' /config/settings.json 2>&1)"
+      head -c1 /config/settings.json >/dev/null 2>&1 && echo "watch[$i]: ROOT_READ_OK" || echo "watch[$i]: ROOT_READ_FAIL"
+      if (echo x > /config/.wtest) 2>/dev/null; then echo "watch[$i]: ROOT_WRITE_OK"; rm -f /config/.wtest; else echo "watch[$i]: ROOT_WRITE_FAIL"; fi
+      grep ' /config ' /proc/mounts
+      P=$(pgrep -f transmission-daemon | head -1)
+      if [ -n "$P" ]; then
+        echo -n "watch[$i]: daemon pid=$P "; grep -E '^(Uid|CapEff):' /proc/$P/status | tr '\n' ' '; echo
+      fi
+      sleep 2
+    done
