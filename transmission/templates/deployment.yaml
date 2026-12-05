@@ -49,14 +49,8 @@ spec:
         # LinuxServer's default settings.json uses /downloads/complete and
         # /downloads/incomplete; create them before the app starts so its
         # permission fix-up works and downloads have a target directory.
-        #
-        # /config is a COPY of the hostPath in an emptyDir, not the hostPath
-        # itself: on this node the daemon gets EACCES reading files from the
-        # hostPath mount even though every other process in the pod can read
-        # and write them (the daemon then never sees settings.json, falls back
-        # to the default rpc-whitelist 127.0.0.1,::1 and 403s every request
-        # that arrives through the ingress). The copy is usable, and the
-        # syncer custom service copies it back to the hostPath every minute.
+        # Also make sure /config is writable by the daemon user even when the
+        # kubelet created the hostPath directory as root.
         - name: prepare-dirs
           image: busybox:1.36
           securityContext:
@@ -67,28 +61,9 @@ spec:
               set -e
               mkdir -p /downloads/complete /downloads/incomplete
               PUID="${PUID:-1000}"; PGID="${PGID:-1000}"
-              if [ -f /config-host/settings.json ] && [ ! -f /config/settings.json ]; then
-                cp -a /config-host/. /config/
-                echo "prepare-dirs: copied /config-host -> /config"
-              fi
               chown -R "${PUID}:${PGID}" /config || echo "prepare-dirs: chown /config failed"
               chmod -R a+rX /config || echo "prepare-dirs: chmod /config failed"
               chown "${PUID}:${PGID}" /downloads /downloads/complete /downloads/incomplete 2>/dev/null || true
-              ls -lan /config | head -12 || true
-              stat -c 'prepare-dirs: %u:%g %a %n' /config /config/settings.json 2>/dev/null || true
-              if [ -f /config/settings.json ] && [ -n "${WHITELIST}" ]; then
-                if grep -q '"rpc-whitelist"' /config/settings.json; then
-                  sed -i "s|\"rpc-whitelist\"[[:space:]]*:[[:space:]]*\"[^\"]*\"|\"rpc-whitelist\": \"${WHITELIST}\"|" /config/settings.json
-                else
-                  sed -i "\$s|}[[:space:]]*\$|,  \"rpc-whitelist\": \"${WHITELIST}\"\n}|" /config/settings.json
-                fi
-                if grep -q '"rpc-whitelist-enabled"' /config/settings.json; then
-                  sed -i "s|\"rpc-whitelist-enabled\"[[:space:]]*:[[:space:]]*[a-z]*|\"rpc-whitelist-enabled\": true|" /config/settings.json
-                else
-                  sed -i "\$s|}[[:space:]]*\$|,  \"rpc-whitelist-enabled\": true\n}|" /config/settings.json
-                fi
-                echo "prepare-dirs: rpc-whitelist set to ${WHITELIST}"
-              fi
           envFrom:
             - configMapRef:
                 name: {{ include "transmission.fullname" . }}-config
@@ -97,11 +72,8 @@ spec:
               mountPath: /downloads
             - name: config-volume
               mountPath: /config
-            - name: config-host-volume
-              mountPath: /config-host
         # Download the flood-for-transmission web UI into the emptyDir mounted
-        # at /ui. The cache lives under /config so it survives pod restarts
-        # (the syncer copies /config back to the hostPath).
+        # at /ui. Cache the tarball under /config so restarts don't re-download.
         - name: custom-webui
           image: "{{ .Values.webui.image }}:{{ .Values.webui.imageTag }}"
           # The cache dir lives in the config volume: root is needed because
@@ -180,10 +152,6 @@ spec:
             # attached to /usr/bin/transmission-daemon (see custom-init.yaml).
             - name: custom-init-volume
               mountPath: /custom-cont-init.d
-            # Syncs the emptyDir /config back to the hostPath every minute so
-            # settings.json, resume data and torrents survive pod restarts.
-            - name: custom-sync-volume
-              mountPath: /custom-services.d
             # LinuxServer enables watch-dir (/watch) by default; without a
             # writable mount transmission logs an inotify error at startup.
             - name: watch-volume
@@ -207,10 +175,6 @@ spec:
             path: {{ .Values.persistence.downloads.hostPath | default ((.Values.configMap).downloads) | default "/mnt" }}
             type: DirectoryOrCreate
         - name: config-volume
-          emptyDir: {}
-        # Host copy of /config, only read at startup (see prepare-dirs) and
-        # written by the syncer custom service.
-        - name: config-host-volume
           hostPath:
             path: {{ .Values.persistence.config.hostPath | default ((.Values.configMap).config) | default "/opt/transmission/config" }}
             type: DirectoryOrCreate
@@ -222,10 +186,6 @@ spec:
         - name: custom-init-volume
           configMap:
             name: {{ include "transmission.fullname" . }}-custom-init
-            defaultMode: 0755
-        - name: custom-sync-volume
-          configMap:
-            name: {{ include "transmission.fullname" . }}-custom-sync
             defaultMode: 0755
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}

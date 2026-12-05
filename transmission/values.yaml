@@ -19,12 +19,13 @@ configMap:
   pgid: "1000"
   user: admin
   # Comma-separated rpc-whitelist applied to /config/settings.json by the
-  # prepare-dirs init container (WHITELIST env) on every start. Leave unset
-  # to keep whatever settings.json already has, or set it to the source
-  # ranges allowed to reach the daemon. Note requests usually arrive via the
-  # ingress, so the pod/service CIDRs (e.g. 10.42.0.0/16, 10.43.0.0/16) must
-  # be included too, e.g.
-  # "127.0.0.1,::1,10.42.0.0/16,10.43.0.0/16,192.168.0.0/24,100.64.0.0/10"
+  # linuxserver init (WHITELIST env). Leave unset to keep whatever
+  # settings.json already has, or set it to the source ranges allowed to reach
+  # the daemon. Transmission matches entries with tr_wildmat(): plain IPs and
+  # shell-style wildcards work, CIDR does NOT. Requests usually arrive via the
+  # ingress, which source-NATs them to the pod gateway, so the pod/service
+  # ranges must be included too, e.g.
+  # "127.0.0.1,::1,10.42.*.*,10.43.*.*,192.168.0.*,192.168.1.*,100.*.*.*"
   # whitelist: ""
 
 # Alternative web UI (flood-for-transmission). The tarball is downloaded once
