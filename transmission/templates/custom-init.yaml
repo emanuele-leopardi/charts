@@ -1,8 +1,9 @@
 # Diagnostic helper: mounted at /custom-cont-init.d in the main container so
-# the LSIO init runs 00-diag.sh as root inside the main container's mount
-# namespace. It logs the abc user's uid, the /config mount and file ownership
-# as seen by the main container, to debug "Couldn't read '/config/settings.json':
-# Permission denied" from the daemon.
+# the LSIO init runs 00-diag.sh as root inside the main container's namespace.
+# It runs transmission-daemon manually (a) against the real /config and (b)
+# against a copy on the container fs, and logs the AppArmor profile of each —
+# to pin down why the s6-started daemon gets EACCES on /config/settings.json
+# while shell processes in the same container can read it.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,39 +14,15 @@ metadata:
 data:
   00-diag.sh: |
     #!/usr/bin/with-contenv bash
-    echo "diag: id=$(id) abc=$(getent passwd abc)"
-    grep -E ' /config | /downloads | /watch ' /proc/mounts
-    stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null
-    grep -o '"rpc-whitelist[^,]*' /config/settings.json | head -2
-    # Can the abc user read the file in THIS container?
-    su abc -s /bin/sh -c 'head -c 60 /config/settings.json >/dev/null 2>&1 && echo "diag: abc CAN read settings.json" || echo "diag: abc CANNOT read settings.json rc=$?"'
-    su abc -s /bin/sh -c 'echo x >> /config/.wtest 2>/dev/null && echo "diag: abc CAN write /config" && rm -f /config/.wtest || echo "diag: abc CANNOT write /config"'
-    # Watch the daemon and report its real uid once it starts
-    (
-      for i in $(seq 1 60); do
-        P=$(pgrep -f transmission-daemon | head -1)
-        if [ -n "$P" ]; then
-          echo "diag: daemon pid=$P"
-          grep -E '^(Uid|Gid):' /proc/$P/status
-          ls -lan /proc/$P/root/config/settings.json 2>&1
-          break
-        fi
-        sleep 1
-      done
-    ) &
-  00-watch.sh: |
-    #!/usr/bin/with-contenv bash
-    # Long-running service (custom-services.d) that observes /config every 2s
-    # WHILE the daemon runs: ownership/mode, root read/write tests, and the
-    # daemon's uid/caps. Catches whatever tightens permissions at start.
-    for i in $(seq 1 150); do
-      echo "watch[$i]: stat=$(stat -c '%u:%g %a' /config 2>&1) settings=$(stat -c '%u:%g %a' /config/settings.json 2>&1)"
-      head -c1 /config/settings.json >/dev/null 2>&1 && echo "watch[$i]: ROOT_READ_OK" || echo "watch[$i]: ROOT_READ_FAIL"
-      if (echo x > /config/.wtest) 2>/dev/null; then echo "watch[$i]: ROOT_WRITE_OK"; rm -f /config/.wtest; else echo "watch[$i]: ROOT_WRITE_FAIL"; fi
-      grep ' /config ' /proc/mounts
-      P=$(pgrep -f transmission-daemon | head -1)
-      if [ -n "$P" ]; then
-        echo -n "watch[$i]: daemon pid=$P "; grep -E '^(Uid|CapEff):' /proc/$P/status | tr '\n' ' '; echo
-      fi
-      sleep 2
-    done
+    echo "diag: self profile: $(cat /proc/self/attr/current 2>/dev/null) id=$(id)"
+    timeout 6 /usr/bin/transmission-daemon -g /config -f >/tmp/diag-real.log 2>&1
+    echo "diag: manual daemon on /config exit=$?"
+    grep -aiE "couldn't|loading settings|serving rpc|permission denied" /tmp/diag-real.log | head -5
+    P=$(pgrep -f 'transmission-daemon -g /config' | head -1)
+    if [ -n "$P" ]; then
+      echo "diag: manual daemon profile=$(cat /proc/$P/attr/current 2>/dev/null) $(grep ^Uid /proc/$P/status | head -1)"
+    fi
+    rm -rf /tmp/cfgcopy && cp -a /config /tmp/cfgcopy
+    timeout 6 /usr/bin/transmission-daemon -g /tmp/cfgcopy -f >/tmp/diag-copy.log 2>&1
+    echo "diag: manual daemon on /tmp/cfgcopy exit=$?"
+    grep -aiE "couldn't|loading settings|serving rpc|permission denied" /tmp/diag-copy.log | head -5
