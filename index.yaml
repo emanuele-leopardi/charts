@@ -3,7 +3,7 @@ entries:
   iperf3:
   - apiVersion: v2
     appVersion: "3.22"
-    created: "2026-12-05T06:22:08.540979182Z"
+    created: "2026-12-05T06:34:36.135325187Z"
     description: iperf3 network throughput server, running ESNet's static binary with
       no shell or OS in the image
     digest: d0db14698dbddaff30c44fb2a97785349640eb9fc3800ad0c303686566df5ced
@@ -24,7 +24,7 @@ entries:
     version: 0.1.1
   - apiVersion: v2
     appVersion: "3.22"
-    created: "2026-12-05T06:22:08.540320335Z"
+    created: "2026-12-05T06:34:36.134698598Z"
     description: iperf3 network throughput server, running ESNet's static binary with
       no shell or OS in the image
     digest: 7a9a65941b37f56844f8fc6222db253d9c678ed74d5c0ac1b188c791f6b969ee
@@ -46,7 +46,7 @@ entries:
   transfer.sh:
   - apiVersion: v2
     appVersion: v1.6.1
-    created: "2026-12-05T06:22:08.547947094Z"
+    created: "2026-12-05T06:34:36.140651914Z"
     dependencies:
     - name: common
       repository: https://bjw-s.github.io/helm-charts
@@ -62,7 +62,27 @@ entries:
   transmission:
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.557589983Z"
+    created: "2026-12-05T06:34:36.151908324Z"
+    description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
+      web UI
+    digest: 0a9bc3626141573f7ef0b79fa2036e649e2fb6abcfe1f9b9f360275f419b0efa
+    home: https://transmissionbt.com
+    keywords:
+    - transmission
+    - bittorrent
+    - torrent
+    maintainers:
+    - name: emanuele-leopardi
+    name: transmission
+    sources:
+    - https://github.com/emanuele-leopardi/charts
+    type: application
+    urls:
+    - transmission-0.2.15.tgz
+    version: 0.2.15
+  - apiVersion: v2
+    appVersion: 4.1.3
+    created: "2026-12-05T06:34:36.150915401Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 527eda8622b9451fa9e3822415ca3dc7b20ab55bba8dacab9bea828a7fb1fbd5
@@ -82,7 +102,7 @@ entries:
     version: 0.2.14
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.5565414Z"
+    created: "2026-12-05T06:34:36.149928723Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: f914251a7870af69a8280924594e5326cb23ab28503ed529942bbf5ff986a2f2
@@ -102,7 +122,7 @@ entries:
     version: 0.2.13
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.55550885Z"
+    created: "2026-12-05T06:34:36.148910782Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 69a497a86127b708fa2590ec81f9c67a5f589bbe8f701fd2977c458139186eae
@@ -122,7 +142,7 @@ entries:
     version: 0.2.12
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.55446934Z"
+    created: "2026-12-05T06:34:36.147848099Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: f2a13a1f18d21fde56e9cd15324f3634143db64536cab8debc72f5a0b74e02f2
@@ -142,7 +162,7 @@ entries:
     version: 0.2.11
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.553440567Z"
+    created: "2026-12-05T06:34:36.146758808Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 838dc0b655ffdbbeaf8ee93bbcb57de25b9e96a6f22f45fc6c58d20d9a1b7c75
@@ -162,7 +182,7 @@ entries:
     version: 0.2.10
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.566206042Z"
+    created: "2026-12-05T06:34:36.160593807Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 6cd78c289ec660daa0f997a2cad66ce5ccda6d5061a7fe300946712dd1cca383
@@ -182,7 +202,7 @@ entries:
     version: 0.2.9
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.565240096Z"
+    created: "2026-12-05T06:34:36.158539256Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: a8c8f28281707b419b0d2b7d0441e015d88152e1980f4a33abec7e8974156d53
@@ -202,7 +222,7 @@ entries:
     version: 0.2.8
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.564286261Z"
+    created: "2026-12-05T06:34:36.157579421Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 970041aba333ddd2d925d57b3f355bc49f25f69daa6e1f1aeb292c4b46a914f6
@@ -222,7 +242,7 @@ entries:
     version: 0.2.7
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.563336487Z"
+    created: "2026-12-05T06:34:36.156592569Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: d8ccc37851891d3eba6fbf6fed29ff4ba447515c634cc3508ff3320416e5800f
@@ -242,7 +262,7 @@ entries:
     version: 0.2.6
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.562385367Z"
+    created: "2026-12-05T06:34:36.155657578Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 4ea1dfe8ce64ad54be78a014d2f021b7050aed92a4fc5b89e1bfca52f0cc3c45
@@ -262,7 +282,7 @@ entries:
     version: 0.2.5
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.56138639Z"
+    created: "2026-12-05T06:34:36.15471833Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 5b4c2929dbcb6c6383a5f41a19542b9984193343d3da1c391e13fcaa8f4cc92f
@@ -282,7 +302,7 @@ entries:
     version: 0.2.4
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.560396928Z"
+    created: "2026-12-05T06:34:36.153798414Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 985bab3d40b932164f4e621449a491bb7b4429c8b841019432c41b4a05789b71
@@ -302,7 +322,7 @@ entries:
     version: 0.2.3
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.558677147Z"
+    created: "2026-12-05T06:34:36.152884937Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: b92d99def26c19ffc5a6778a145982b6068b0d09c821e3bb95bb4c6355c8c918
@@ -322,7 +342,7 @@ entries:
     version: 0.2.2
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.552396547Z"
+    created: "2026-12-05T06:34:36.145502145Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 7d9f19636ea11ba89c5f49bff1c49684eed30140fdff99ad78d43c0c6d737631
@@ -342,7 +362,7 @@ entries:
     version: 0.2.1
   - apiVersion: v2
     appVersion: 4.1.3
-    created: "2026-12-05T06:22:08.551381625Z"
+    created: "2026-12-05T06:34:36.144106081Z"
     description: A Helm chart for Transmission (linuxserver image) with the flood-for-transmission
       web UI
     digest: 3274cbfa2288df61f7d06802dfff2056ab938b0c37c424bbe155ce343fac77f6
@@ -362,7 +382,7 @@ entries:
     version: 0.2.0
   - apiVersion: v2
     appVersion: 4.0.6
-    created: "2026-12-05T06:22:08.550316007Z"
+    created: "2026-12-05T06:34:36.143015762Z"
     description: A Helm chart for Kubernetes
     digest: 643474f1950c506bc42e4fc0cf09d5f874eb1ce58b239e754bab1371b52deeb5
     name: transmission
@@ -372,7 +392,7 @@ entries:
     version: 0.1.3
   - apiVersion: v2
     appVersion: 4.0.6
-    created: "2026-12-05T06:22:08.54944437Z"
+    created: "2026-12-05T06:34:36.142156415Z"
     description: A Helm chart for Kubernetes
     digest: 23e5ae9f63cbe7c2a578456bcebf079b8c128b7119620bf1c0a28257711f671d
     name: transmission
@@ -382,7 +402,7 @@ entries:
     version: 0.1.1
   - apiVersion: v2
     appVersion: 4.0.6
-    created: "2026-12-05T06:22:08.548709773Z"
+    created: "2026-12-05T06:34:36.141405844Z"
     description: A Helm chart for Kubernetes
     digest: f50d98c87e21df11fe27f8c33abbf0545ae50fd3bcf42695ca6dc5adef947765
     name: transmission
@@ -393,7 +413,7 @@ entries:
   weave-gitops:
   - apiVersion: v2
     appVersion: v0.38.0
-    created: "2026-12-05T06:22:08.567190902Z"
+    created: "2026-12-05T06:34:36.161886773Z"
     description: Weave Gitops is a set of tools and services to aid your interactions
       with Flux
     digest: 379360d207a8432741349b0ae9e016daad7bce686d89c2801793dcdc34543a0b
@@ -402,4 +422,4 @@ entries:
     urls:
     - weave-gitops-4.0.36.tgz
     version: 4.0.36
-generated: "2026-12-05T06:22:08.53941332Z"
+generated: "2026-12-05T06:34:36.133835996Z"
