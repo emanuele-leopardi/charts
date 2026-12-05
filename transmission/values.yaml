@@ -18,11 +18,12 @@ configMap:
   puid: "1000"
   pgid: "1000"
   user: admin
-  # Comma-separated rpc-whitelist applied by the linuxserver init (WHITELIST
-  # env). Leave unset to keep the LSIO default (whitelist disabled), or set it
-  # to the source ranges allowed to reach the daemon. Note requests usually
-  # arrive via the ingress, so the pod/service CIDRs (e.g. 10.42.0.0/16,
-  # 10.43.0.0/16) must be included too, e.g.
+  # Comma-separated rpc-whitelist applied to /config/settings.json by the
+  # prepare-dirs init container (WHITELIST env) on every start. Leave unset
+  # to keep whatever settings.json already has, or set it to the source
+  # ranges allowed to reach the daemon. Note requests usually arrive via the
+  # ingress, so the pod/service CIDRs (e.g. 10.42.0.0/16, 10.43.0.0/16) must
+  # be included too, e.g.
   # "127.0.0.1,::1,10.42.0.0/16,10.43.0.0/16,192.168.0.0/24,100.64.0.0/10"
   # whitelist: ""
 

@@ -49,12 +49,47 @@ spec:
         # LinuxServer's default settings.json uses /downloads/complete and
         # /downloads/incomplete; create them before the app starts so its
         # permission fix-up works and downloads have a target directory.
+        # Runs as root on purpose: the hostPath /config can be root-owned on
+        # the host (kubelet-created or from a previous root run), which makes
+        # the daemon fail with "Couldn't read '/config/settings.json':
+        # Permission denied" and silently fall back to the default whitelist
+        # (127.0.0.1,::1 only) -> every non-localhost request gets 403.
+        # This init chowns /config to PUID/PGID and, when WHITELIST is set,
+        # writes rpc-whitelist + rpc-whitelist-enabled into settings.json
+        # directly, so the value applies even on a pre-existing config.
         - name: prepare-dirs
           image: busybox:1.36
-          command: ["sh", "-c", "mkdir -p /downloads/complete /downloads/incomplete"]
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              mkdir -p /downloads/complete /downloads/incomplete
+              PUID="${PUID:-1000}"; PGID="${PGID:-1000}"
+              chown -R "${PUID}:${PGID}" /config
+              chown "${PUID}:${PGID}" /downloads /downloads/complete /downloads/incomplete
+              if [ -f /config/settings.json ] && [ -n "${WHITELIST}" ]; then
+                if grep -q '"rpc-whitelist"' /config/settings.json; then
+                  sed -i "s|\"rpc-whitelist\"[[:space:]]*:[[:space:]]*\"[^\"]*\"|\"rpc-whitelist\": \"${WHITELIST}\"|" /config/settings.json
+                else
+                  sed -i "\$s|}[[:space:]]*\$|,  \"rpc-whitelist\": \"${WHITELIST}\"\n}|" /config/settings.json
+                fi
+                if grep -q '"rpc-whitelist-enabled"' /config/settings.json; then
+                  sed -i "s|\"rpc-whitelist-enabled\"[[:space:]]*:[[:space:]]*[a-z]*|\"rpc-whitelist-enabled\": true|" /config/settings.json
+                else
+                  sed -i "\$s|}[[:space:]]*\$|,  \"rpc-whitelist-enabled\": true\n}|" /config/settings.json
+                fi
+                echo "prepare-dirs: rpc-whitelist set to ${WHITELIST}"
+              fi
+          envFrom:
+            - configMapRef:
+                name: {{ include "transmission.fullname" . }}-config
           volumeMounts:
             - name: downloads-volume
               mountPath: /downloads
+            - name: config-volume
+              mountPath: /config
         - name: custom-webui
           image: "{{ .Values.webui.image }}:{{ .Values.webui.imageTag }}"
           # The cache dir lives in the config volume: root is needed because
