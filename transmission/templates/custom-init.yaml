@@ -27,7 +27,11 @@ data:
     cp -f "$SRC" "$DST"
     chmod 755 "$DST"
     echo "daemon-copy: copied $SRC -> $DST ($(sha256sum "$DST" | cut -d' ' -f1))"
-    for f in /etc/s6-overlay/s6-rc.d/svc-transmission/run; do
+    # s6-overlay compiles /etc/s6-overlay/s6-rc.d into /run/s6-rc during stage
+    # 1, BEFORE custom-cont-init.d runs in stage 2. The daemon is started from
+    # the compiled copy, so patch both; patching only the source has no effect
+    # on the current boot.
+    for f in /etc/s6-overlay/s6-rc.d/svc-transmission/run /run/s6-rc/servicedirs/svc-transmission/run; do
       [ -f "$f" ] || continue
       sed -i "s|/usr/bin/transmission-daemon|__TD__|g; s|transmission-daemon|__TD__|g; s|__TD__|$DST|g" "$f"
       echo "daemon-copy: patched $f"

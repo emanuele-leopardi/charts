@@ -16,14 +16,16 @@ data:
   00-diag.sh: |
     #!/usr/bin/with-contenv bash
     sleep 10
-    echo "=== diag3 ==="
+    echo "=== diag4 ==="
     for P in $(pgrep -x transmission-da); do
-      echo "daemon pid=$P exe=$(readlink /proc/$P/exe 2>&1)"
-      echo "daemon attr=$(cat /proc/$P/attr/current 2>&1)"
+      echo "daemon pid=$P attr=$(cat /proc/$P/attr/current 2>&1)"
+      tr '\0' ' ' < /proc/$P/cmdline 2>&1; echo
       grep -E '^(Uid|Gid|Seccomp|NoNewPrivs):' /proc/$P/status
     done
     ls -l /usr/local/bin/transmission-daemon /usr/bin/transmission-daemon 2>&1
-    echo "=== diag3 end ==="
+    echo "--- staged run (source) ---"; sed -n '1,20p' /etc/s6-overlay/s6-rc.d/svc-transmission/run 2>&1
+    echo "--- staged run (compiled) ---"; sed -n '1,20p' /run/s6-rc/servicedirs/svc-transmission/run 2>&1
+    echo "=== diag4 end ==="
   01-sync-config.sh: |
     #!/usr/bin/with-contenv bash
     while true; do
