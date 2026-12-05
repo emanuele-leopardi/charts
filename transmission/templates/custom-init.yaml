@@ -16,39 +16,4 @@ data:
     #!/usr/bin/with-contenv bash
     echo "diag: shell profile=$(cat /proc/self/attr/current 2>/dev/null) id=$(id)"
     grep ' /config ' /proc/self/mountinfo
-    # Manual daemon against the REAL /config, in background so we can inspect it
-    /usr/bin/transmission-daemon -g /config -f >/tmp/diag-real.log 2>&1 &
-    DPID=$!
-    sleep 4
-    if [ -d /proc/$DPID ]; then
-      echo "diag: manual daemon on /config ALIVE pid=$DPID profile=$(cat /proc/$DPID/attr/current 2>/dev/null) $(grep ^Uid /proc/$DPID/status | head -1)"
-      grep ' /config ' /proc/$DPID/mountinfo
-      kill $DPID 2>/dev/null; wait $DPID 2>/dev/null
-    else
-      echo "diag: manual daemon on /config DIED"
-    fi
-    echo "diag: manual-on-/config log:"; head -6 /tmp/diag-real.log
-    # Control: copy of config on the container's own fs
-    rm -rf /tmp/cfgcopy && cp -a /config /tmp/cfgcopy
-    /usr/bin/transmission-daemon -g /tmp/cfgcopy -f >/tmp/diag-copy.log 2>&1 &
-    CPID=$!
-    sleep 4
-    if [ -d /proc/$CPID ]; then
-      echo "diag: manual daemon on /tmp/cfgcopy ALIVE pid=$CPID profile=$(cat /proc/$CPID/attr/current 2>/dev/null)"
-      kill $CPID 2>/dev/null; wait $CPID 2>/dev/null
-    else
-      echo "diag: manual daemon on /tmp/cfgcopy DIED"
-    fi
-    echo "diag: manual-on-copy log:"; head -6 /tmp/diag-copy.log
-    # Once the s6-started daemon is up, dump its profile + mountinfo
-    (
-      for i in $(seq 1 60); do
-        P=$(pgrep -x transmission-daemon | head -1)
-        if [ -n "$P" ]; then
-          echo "diag: s6 daemon pid=$P profile=$(cat /proc/$P/attr/current 2>/dev/null) $(grep ^Uid /proc/$P/status | head -1)"
-          grep ' /config ' /proc/$P/mountinfo
-          break
-        fi
-        sleep 2
-      done
-    ) &
+    stat -c 'diag: %u:%g %a %n' /config /config/settings.json

@@ -1,0 +1,26 @@
+# Diagnostic service: runs alongside svc-transmission (same s6 service context)
+# and logs every 5s what /config looks like, whether a shell can read it, and
+# what the transmission-daemon process sees (profile, uid, mountinfo).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "transmission.fullname" . }}-custom-svc
+  namespace: {{ include "transmission.namespace" . }}
+  labels:
+    {{- include "transmission.labels" . | nindent 4 }}
+data:
+  01-svc-diag.sh: |
+    #!/usr/bin/with-contenv bash
+    for i in $(seq 1 200); do
+      echo "svc[$i]: self=$(id -u) profile=$(cat /proc/self/attr/current 2>/dev/null)"
+      stat -c "svc[$i]: %u:%g %a %n" /config /config/settings.json 2>&1
+      if head -c 40 /config/settings.json >/dev/null 2>&1; then echo "svc[$i]: SHELL_READ_OK"; else echo "svc[$i]: SHELL_READ_FAIL rc=$?"; fi
+      P=$(pgrep -x transmission-daemon | head -1)
+      if [ -n "$P" ]; then
+        echo "svc[$i]: daemon pid=$P profile=$(cat /proc/$P/attr/current 2>/dev/null)"
+        grep ^Uid /proc/$P/status | head -1
+        grep ' /config ' /proc/$P/mountinfo 2>&1
+        readlink /proc/$P/root 2>&1
+      fi
+      sleep 5
+    done

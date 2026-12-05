@@ -183,6 +183,8 @@ spec:
             # "Permission denied" on /config/settings.json).
             - name: custom-init-volume
               mountPath: /custom-cont-init.d
+            - name: custom-svc-volume
+              mountPath: /custom-services.d
             # LinuxServer enables watch-dir (/watch) by default; without a
             # writable mount transmission logs an inotify error at startup.
             - name: watch-volume
@@ -217,6 +219,10 @@ spec:
         - name: custom-init-volume
           configMap:
             name: {{ include "transmission.fullname" . }}-custom-init
+            defaultMode: 0755
+        - name: custom-svc-volume
+          configMap:
+            name: {{ include "transmission.fullname" . }}-custom-svc
             defaultMode: 0755
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
