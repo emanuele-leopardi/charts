@@ -67,8 +67,17 @@ spec:
               set -e
               mkdir -p /downloads/complete /downloads/incomplete
               PUID="${PUID:-1000}"; PGID="${PGID:-1000}"
-              chown -R "${PUID}:${PGID}" /config
-              chown "${PUID}:${PGID}" /downloads /downloads/complete /downloads/incomplete
+              # Best effort: on some host filesystems (NFS root_squash, CIFS,
+              # fuse) chown/chmod by container-root is a no-op or squashed,
+              # which leaves /config unreadable for the daemon user and makes
+              # transmission fall back to the default whitelist (403 for
+              # everyone but localhost). chmod a+rX guarantees readability
+              # even when the owner cannot be changed.
+              chown -R "${PUID}:${PGID}" /config || echo "prepare-dirs: chown /config failed"
+              chmod -R a+rX /config || echo "prepare-dirs: chmod /config failed"
+              chown "${PUID}:${PGID}" /downloads /downloads/complete /downloads/incomplete 2>/dev/null || true
+              ls -lan /config | head -12 || true
+              stat -c 'prepare-dirs: %u:%g %a %n' /config /config/settings.json 2>/dev/null || true
               if [ -f /config/settings.json ] && [ -n "${WHITELIST}" ]; then
                 if grep -q '"rpc-whitelist"' /config/settings.json; then
                   sed -i "s|\"rpc-whitelist\"[[:space:]]*:[[:space:]]*\"[^\"]*\"|\"rpc-whitelist\": \"${WHITELIST}\"|" /config/settings.json
