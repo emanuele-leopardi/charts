@@ -99,6 +99,33 @@ spec:
               mountPath: /downloads
             - name: config-volume
               mountPath: /config
+        # Diagnostic: verify /config is readable+writable as the daemon user
+        # (PUID/PGID). The daemon logged "Couldn't read '/config/settings.json':
+        # Permission denied" even though prepare-dirs (root) chowned /config
+        # to PUID/PGID, so this init reproduces the daemon's exact view.
+        - name: check-config
+          image: busybox:1.36
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "check-config: $(id)"
+              ls -lan /config/settings.json || echo "check-config: ls failed rc=$?"
+              if head -c 80 /config/settings.json >/dev/null 2>&1; then
+                echo "check-config: READ OK: $(head -c 80 /config/settings.json)"
+              else
+                echo "check-config: READ FAILED rc=$?"
+              fi
+              if echo '{}' >> /config/.write-test 2>/dev/null; then
+                echo "check-config: WRITE OK"; rm -f /config/.write-test
+              else
+                echo "check-config: WRITE FAILED rc=$?"
+              fi
+          volumeMounts:
+            - name: config-volume
+              mountPath: /config
         - name: custom-webui
           image: "{{ .Values.webui.image }}:{{ .Values.webui.imageTag }}"
           # The cache dir lives in the config volume: root is needed because
