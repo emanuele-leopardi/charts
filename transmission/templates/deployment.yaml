@@ -49,14 +49,14 @@ spec:
         # LinuxServer's default settings.json uses /downloads/complete and
         # /downloads/incomplete; create them before the app starts so its
         # permission fix-up works and downloads have a target directory.
-        # Runs as root on purpose: the hostPath /config can be root-owned on
-        # the host (kubelet-created or from a previous root run), which makes
-        # the daemon fail with "Couldn't read '/config/settings.json':
-        # Permission denied" and silently fall back to the default whitelist
-        # (127.0.0.1,::1 only) -> every non-localhost request gets 403.
-        # This init chowns /config to PUID/PGID and, when WHITELIST is set,
-        # writes rpc-whitelist + rpc-whitelist-enabled into settings.json
-        # directly, so the value applies even on a pre-existing config.
+        #
+        # /config is a COPY of the hostPath in an emptyDir, not the hostPath
+        # itself: on this node the daemon gets EACCES reading files from the
+        # hostPath mount even though every other process in the pod can read
+        # and write them (the daemon then never sees settings.json, falls back
+        # to the default rpc-whitelist 127.0.0.1,::1 and 403s every request
+        # that arrives through the ingress). The copy is usable, and the
+        # syncer custom service copies it back to the hostPath every minute.
         - name: prepare-dirs
           image: busybox:1.36
           securityContext:
@@ -67,12 +67,10 @@ spec:
               set -e
               mkdir -p /downloads/complete /downloads/incomplete
               PUID="${PUID:-1000}"; PGID="${PGID:-1000}"
-              # Best effort: on some host filesystems (NFS root_squash, CIFS,
-              # fuse) chown/chmod by container-root is a no-op or squashed,
-              # which leaves /config unreadable for the daemon user and makes
-              # transmission fall back to the default whitelist (403 for
-              # everyone but localhost). chmod a+rX guarantees readability
-              # even when the owner cannot be changed.
+              if [ -f /config-host/settings.json ] && [ ! -f /config/settings.json ]; then
+                cp -a /config-host/. /config/
+                echo "prepare-dirs: copied /config-host -> /config"
+              fi
               chown -R "${PUID}:${PGID}" /config || echo "prepare-dirs: chown /config failed"
               chmod -R a+rX /config || echo "prepare-dirs: chmod /config failed"
               chown "${PUID}:${PGID}" /downloads /downloads/complete /downloads/incomplete 2>/dev/null || true
@@ -99,10 +97,11 @@ spec:
               mountPath: /downloads
             - name: config-volume
               mountPath: /config
-        # Diagnostic: verify /config is readable+writable as the daemon user
-        # (PUID/PGID). The daemon logged "Couldn't read '/config/settings.json':
-        # Permission denied" even though prepare-dirs (root) chowned /config
-        # to PUID/PGID, so this init reproduces the daemon's exact view.
+            - name: config-host-volume
+              mountPath: /config-host
+        # Download the flood-for-transmission web UI into the emptyDir mounted
+        # at /ui. The cache lives under /config so it survives pod restarts
+        # (the syncer copies /config back to the hostPath).
         - name: custom-webui
           image: "{{ .Values.webui.image }}:{{ .Values.webui.imageTag }}"
           # The cache dir lives in the config volume: root is needed because
@@ -176,14 +175,9 @@ spec:
               name: config-volume
             - name: ui-volume
               mountPath: /ui
-            # LinuxServer enables watch-dir (/watch) by default; without a
-            # LinuxServer runs /custom-cont-init.d/*.sh as root inside this
-            # container; 00-diag.sh logs the abc uid and /config state from
-            # this container's mount namespace (diagnostics for the daemon's
-            # "Permission denied" on /config/settings.json).
-            - name: custom-init-volume
-              mountPath: /custom-cont-init.d
-            - name: custom-svc-volume
+            # Syncs the emptyDir /config back to the hostPath every minute so
+            # settings.json, resume data and torrents survive pod restarts.
+            - name: custom-sync-volume
               mountPath: /custom-services.d
             # LinuxServer enables watch-dir (/watch) by default; without a
             # writable mount transmission logs an inotify error at startup.
@@ -208,6 +202,10 @@ spec:
             path: {{ .Values.persistence.downloads.hostPath | default ((.Values.configMap).downloads) | default "/mnt" }}
             type: DirectoryOrCreate
         - name: config-volume
+          emptyDir: {}
+        # Host copy of /config, only read at startup (see prepare-dirs) and
+        # written by the syncer custom service.
+        - name: config-host-volume
           hostPath:
             path: {{ .Values.persistence.config.hostPath | default ((.Values.configMap).config) | default "/opt/transmission/config" }}
             type: DirectoryOrCreate
@@ -216,13 +214,9 @@ spec:
             sizeLimit: 500Mi
         - name: watch-volume
           emptyDir: {}
-        - name: custom-init-volume
+        - name: custom-sync-volume
           configMap:
-            name: {{ include "transmission.fullname" . }}-custom-init
-            defaultMode: 0755
-        - name: custom-svc-volume
-          configMap:
-            name: {{ include "transmission.fullname" . }}-custom-svc
+            name: {{ include "transmission.fullname" . }}-custom-sync
             defaultMode: 0755
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}

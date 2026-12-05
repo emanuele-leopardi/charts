@@ -1,26 +1,29 @@
-# Diagnostic service: runs alongside svc-transmission (same s6 service context)
-# and logs every 5s what /config looks like, whether a shell can read it, and
-# what the transmission-daemon process sees (profile, uid, mountinfo).
+# Keeps the hostPath copy of /config in sync with the emptyDir the daemon
+# actually uses. /config cannot live directly on the hostPath: the daemon gets
+# EACCES reading settings.json from that mount (only the daemon; root and abc
+# shells in the same pod read/write it fine), then falls back to the default
+# rpc-whitelist 127.0.0.1,::1 and answers 403 to every request through the
+# ingress. Running on an emptyDir copy works, so prepare-dirs seeds the copy at
+# startup and this service writes it back every minute. settings.json is
+# replaced atomically so a crash can never leave a truncated file behind.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "transmission.fullname" . }}-custom-svc
+  name: {{ include "transmission.fullname" . }}-custom-sync
   namespace: {{ include "transmission.namespace" . }}
   labels:
     {{- include "transmission.labels" . | nindent 4 }}
 data:
-  01-svc-diag.sh: |
+  01-sync-config.sh: |
     #!/usr/bin/with-contenv bash
-    for i in $(seq 1 200); do
-      echo "svc[$i]: self=$(id -u) profile=$(cat /proc/self/attr/current 2>/dev/null)"
-      stat -c "svc[$i]: %u:%g %a %n" /config /config/settings.json 2>&1
-      if head -c 40 /config/settings.json >/dev/null 2>&1; then echo "svc[$i]: SHELL_READ_OK"; else echo "svc[$i]: SHELL_READ_FAIL rc=$?"; fi
-      P=$(pgrep -x transmission-daemon | head -1)
-      if [ -n "$P" ]; then
-        echo "svc[$i]: daemon pid=$P profile=$(cat /proc/$P/attr/current 2>/dev/null)"
-        grep ^Uid /proc/$P/status | head -1
-        grep ' /config ' /proc/$P/mountinfo 2>&1
-        readlink /proc/$P/root 2>&1
+    while true; do
+      for f in /config/*; do
+        [ "$(basename "$f")" = settings.json ] && continue
+        cp -a "$f" /config-host/ 2>/dev/null || true
+      done
+      if [ -f /config/settings.json ]; then
+        cp -a /config/settings.json /config-host/.settings.json.tmp 2>/dev/null \
+          && mv -f /config-host/.settings.json.tmp /config-host/settings.json
       fi
-      sleep 5
+      sleep 60
     done
