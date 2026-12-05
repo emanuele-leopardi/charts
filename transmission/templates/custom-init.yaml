@@ -16,6 +16,20 @@ data:
     echo "diag: id=$(id) abc=$(getent passwd abc)"
     grep -E ' /config | /downloads | /watch ' /proc/mounts
     stat -c 'diag: %u:%g %a %n' /config /config/settings.json 2>/dev/null
-    ls -lan /config | head -8
     grep -o '"rpc-whitelist[^,]*' /config/settings.json | head -2
-    ps -eo user,pid,cmd | grep transmission-daemon | grep -v grep
+    # Can the abc user read the file in THIS container?
+    su abc -s /bin/sh -c 'head -c 60 /config/settings.json >/dev/null 2>&1 && echo "diag: abc CAN read settings.json" || echo "diag: abc CANNOT read settings.json rc=$?"'
+    su abc -s /bin/sh -c 'echo x >> /config/.wtest 2>/dev/null && echo "diag: abc CAN write /config" && rm -f /config/.wtest || echo "diag: abc CANNOT write /config"'
+    # Watch the daemon and report its real uid once it starts
+    (
+      for i in $(seq 1 60); do
+        P=$(pgrep -f transmission-daemon | head -1)
+        if [ -n "$P" ]; then
+          echo "diag: daemon pid=$P"
+          grep -E '^(Uid|Gid):' /proc/$P/status
+          ls -lan /proc/$P/root/config/settings.json 2>&1
+          break
+        fi
+        sleep 1
+      done
+    ) &
